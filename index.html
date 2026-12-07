@@ -131,6 +131,7 @@ h4.ds{margin:10px 0 0}
 .kf{display:grid;gap:12px;margin-top:8px}
 .kf label{display:grid;gap:4px;font:700 14px 'Zen Maru Gothic',sans-serif;color:var(--ink)}
 .kf .hint{margin:0;color:#a3281f}
+#kf{margin-left:auto;margin-right:auto}
 .kbi{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;background:var(--paper);border:1px solid color-mix(in srgb,var(--ink) 25%,transparent);border-radius:12px;padding:10px 12px;margin-top:8px}
 .kbi .kjp{font:800 20px 'Shippori Mincho',serif;color:var(--ink)}
 .kbi .kro{opacity:.75;font-size:14px}
@@ -201,7 +202,8 @@ nav button.spin b{animation:rot .8s linear infinite}
     </div>
     <div id="kbaru" hidden>
       <div class="tot"><div>新言葉 · kotoba baru dari kaiwa<small id="kbs"></small></div><b id="kbn">0</b></div>
-      <form id="kbf" class="kf" style="width:100%">
+      <button class="btn ghost" id="kbtg" aria-expanded="false" style="margin-bottom:10px">＋ Tambah kotoba</button>
+      <form id="kbf" class="kf" style="width:100%" hidden>
         <label>Tanggal kaiwa<input type="date" id="kbt" required></label>
         <label>Bahasa Jepang<input id="kbj" maxlength="100" placeholder="Contoh: 引っ越し" autocomplete="off" required></label>
         <label>Romaji (boleh kosong)<input id="kbr" maxlength="100" placeholder="Contoh: hikkoshi" autocomplete="off" autocapitalize="none"></label>
@@ -555,6 +557,7 @@ function drawKW(){
 }
 $('#kwq').oninput=drawKW;$('#kwback').onclick=()=>{$('#kw').hidden=true};$('#kwb2').onclick=()=>bukaKW(CUR);
 $('#kbq').oninput=drawKB;
+$('#kbtg').onclick=()=>{const f=$('#kbf'),o=f.hidden;f.hidden=!o;$('#kbtg').textContent=o?'✕ Tutup form':'＋ Tambah kotoba';$('#kbtg').setAttribute('aria-expanded',o);if(o)$('#kbj').focus()};
 $('#kbf').onsubmit=async e=>{e.preventDefault();const bt=$('#kbb');bt.disabled=true;
   try{kbSave(await api('addKotobaBaru',T,$('#kbt').value,$('#kbj').value.trim(),$('#kbr').value.trim(),$('#kba').value.trim()));
     ['#kbj','#kbr','#kba'].forEach(s=>$(s).value='');$('#kbj').focus();toast('Tersimpan ✓')}
