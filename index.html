@@ -146,6 +146,8 @@ body.fs #p-spinner{position:fixed;inset:0;z-index:30;max-width:none;margin:0;pad
 body.fs #spf{height:100%;min-height:0;border-radius:0}
 body.fs #fsx{display:block}
 .wk{position:absolute;inset:0;display:grid;place-items:center;font:800 clamp(22px,8vw,34px) 'Shippori Mincho',serif;color:#c62828;opacity:.85;pointer-events:none}
+.acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0 14px}
+.acts .btn{margin:0;padding:11px 4px;font-size:14px}
 @keyframes rot{to{transform:rotate(360deg)}}
 nav button.spin b{animation:rot .8s linear infinite}
 @media(prefers-reduced-motion:reduce){#fx{display:none}*{animation:none!important}}
@@ -188,7 +190,7 @@ nav button.spin b{animation:rot .8s linear infinite}
     <div id="slist"></div>
   </section>
   <section class="pn" id="p-hafalan" hidden>
-    <input id="hs" placeholder="Cari hafalan">
+    <div id="hseg"></div>
     <div id="hl"></div>
   </section>
   <section class="pn" id="p-koleksi" hidden>
@@ -221,10 +223,12 @@ nav button.spin b{animation:rot .8s linear infinite}
 <div id="sv" hidden><div class="in">
   <div class="top"><button id="sb" aria-label="Kembali">‹</button><h2 id="svn"></h2></div>
   <div id="svc"></div>
-  <button class="btn ghost" id="kwb" style="margin-top:18px">＋ Beri stamp Kaiwa Renshuu</button>
-  <button class="btn ghost" id="bnb" style="margin-top:8px">✨ Beri stamp Langka (hak istimewa sensei)</button>
-  <button class="btn ghost" id="kwb2" style="margin-top:8px">新言葉 siswa (lihat &amp; koreksi)</button>
-  <input id="hq" placeholder="Cari hafalan" style="margin-top:12px">
+  <div class="acts">
+    <button class="btn ghost" id="kwb">＋ 会話練習</button>
+    <button class="btn ghost" id="bnb">✨ Stamp Langka</button>
+    <button class="btn ghost" id="kwb2">新言葉 siswa</button>
+  </div>
+  <div id="sseg"></div>
   <div id="svl"></div>
 </div></div>
 <div id="kv" hidden><div class="in">
@@ -280,9 +284,9 @@ function imgErr(el){const n=+el.dataset.n;
   if(n<EXT.length){const e=(+el.dataset.e+1)%EXT.length;el.dataset.e=e;el.dataset.n=n+1;el.src='stamp/'+el.dataset.i+'.'+EXT[e];return}
   const s=document.createElement('span');s.className='hk';s.textContent=el.dataset.g;s.style.cssText=el.style.cssText;el.replaceWith(s)}
 function daftarHari(L){
-  const hs=L.filter(s=>s.jenis!='kaiwa'&&s.jenis!='bonus'),kw=L.filter(s=>s.jenis=='kaiwa'),bn=L.filter(s=>s.jenis=='bonus');
+  const ok=s=>s.jenis!='kaiwa'&&s.jenis!='bonus',kg=L.filter(s=>ok(s)&&/^kaigo/i.test(String(s.kategori||'').trim())),hs=L.filter(s=>ok(s)&&!kg.includes(s)),kw=L.filter(s=>s.jenis=='kaiwa'),bn=L.filter(s=>s.jenis=='bonus');
   const sec=(t,a,k)=>a.length?`<h4 class="ds">${t}<small>${a.length}</small></h4><ul class="ls">${a.map(s=>`<li>${s.rare?'✨ ':''}${k?'<b>'+esc(s.jam||'')+'</b> · ':''}${esc(s.judul)}</li>`).join('')}</ul>`:'';
-  return sec('Kosakata (hafalan)',hs,false)+(hs.length&&kw.length?'<hr class="sk">':'')+sec('Kaiwa Renshuu',kw,true)+(bn.length&&(hs.length||kw.length)?'<hr class="sk">':'')+sec('✨ Hadiah sensei',bn,false);
+  return [sec('日常日本語',hs,false),sec('介護言葉',kg,false),sec('会話練習',kw,true),sec('✨ Hadiah sensei',bn,false)].filter(Boolean).join('<hr class="sk">');
 }
 function renderCard(box,d,y,m,fresh){
   const n=new Date(y,m,0).getDate(),by={},g=SE[sOf(m)][1],td=new Date(),tdy=td.getFullYear()==y&&td.getMonth()+1==m?td.getDate():0;
@@ -309,19 +313,21 @@ async function loadMinta(){
   if(cd&&ch){H=ch;DN=new Set(cd.done);pilihMinta()}else b.innerHTML='<p class="sum">Memuat…</p>';
   try{const [r,d,hl]=await Promise.all([api('myRequest',T),apiS('card',[T,null,ym]),apiS('hafalanList',[T])]);
     H=hl;DN=new Set(d.done);
-    if(r)showKode(r);else if(!cd||!ch||(MJ=='hafalan'&&JSON.stringify([d.done,hl])!==JSON.stringify([cd.done,ch])))pilihMinta()}catch(e){err(e)}
+    if(r)showKode(r);else if(!cd||!ch||(MJ!='kaiwa'&&JSON.stringify([d.done,hl])!==JSON.stringify([cd.done,ch])))pilihMinta()}catch(e){err(e)}
 }
-let MJ='hafalan';
+const isKg=x=>x.grup?x.grup=='kaigo':/^kaigo/i.test(String(x.kategori||'').trim());
+const segHtml=(v,cur)=>`<div class="seg">${[['hafalan','日常日本語'],['kaigo','介護言葉'],...(v=='minta'?[['kaiwa','会話練習']]:[])].map(([k,t])=>`<button data-m="${k}" class="${cur==k?'on':''}">${t}</button>`).join('')}</div>`;
+let MJ='hafalan',SG='hafalan',TG='hafalan';
 function pilihMinta(){
   const bx=$('#mbox');
-  bx.innerHTML=`<div class="seg"><button data-m="hafalan" class="${MJ=='hafalan'?'on':''}">Hafalan Kotoba</button><button data-m="kaiwa" class="${MJ=='kaiwa'?'on':''}">Kaiwa Renshuu</button></div><div id="mb"></div>`;
+  bx.innerHTML=segHtml('minta',MJ)+'<div id="mb"></div>';
   bx.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{MJ=b.dataset.m;pilihMinta()});
-  MJ=='kaiwa'?formKaiwa():pilihHafalan();
+  MJ=='kaiwa'?formKaiwa():pilihHafalan(MJ);
 }
 function formKaiwa(){
   const d=new Date(),p=n=>String(n).padStart(2,'0');
   const tg=d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()),jm=p(d.getHours())+':'+p(d.getMinutes());
-  $('#mb').innerHTML=`<h2 style="text-align:center">Kaiwa Renshuu</h2><p class="hint" style="margin-bottom:4px">Isi semua kolom, lalu minta kode untuk dites sensei.</p>
+  $('#mb').innerHTML=`<h2 style="text-align:center">会話練習</h2><p class="hint" style="margin-bottom:4px">Isi semua kolom, lalu minta kode untuk dites sensei.</p>
   <form id="kf" class="kf"><label>Tanggal<input type="date" id="kt" value="${tg}" required></label>
   <label>Jam<input type="time" id="kjam" value="${jm}" required></label>
   <label>Tema kaiwa hari ini<input id="kth" maxlength="100" placeholder="Contoh: Jikoshoukai, Kaimono" autocomplete="off" required></label>
@@ -332,14 +338,12 @@ function formKaiwa(){
   f.onsubmit=async e=>{e.preventDefault();chk();if(bt.disabled)return;bt.disabled=true;
     try{showKode(await api('requestKaiwa',T,$('#kth').value.trim(),$('#kt').value,$('#kjam').value))}catch(x){err(x);chk()}};
 }
-function pilihHafalan(){
-  const b=$('#mb');
-  b.innerHTML=banner(H.filter(x=>DN.has(x.judul)).reduce((a,x)=>a+(x.jumlah||0),0),DN.size)+'<h2 style="text-align:center">Hafalan mana yang sudah kamu kuasai?</h2><input id="mq" placeholder="Cari hafalan" style="margin-top:12px"><div id="ml"></div>';
-  const draw=()=>{const q=$('#mq').value.toLowerCase(),G={};
-    H.filter(x=>x.judul.toLowerCase().includes(q)).forEach(x=>(G[x.kategori||'Lainnya']=G[x.kategori||'Lainnya']||[]).push(x));
-    $('#ml').innerHTML=Object.keys(G).map(k=>`<h4>${esc(k)}<small>${G[k].filter(x=>DN.has(x.judul)).length}/${G[k].length} selesai</small></h4>`+G[k].map(x=>DN.has(x.judul)?`<div class="row done">${esc(x.judul)}<span>✓ Selesai · ${x.jumlah||0} kotoba</span></div>`:`<button class="row" data-j="${esc(x.judul)}">${esc(x.judul)}<span>Minta kode</span></button>`).join('')).join('')||'<p class="sum">Tidak ada hafalan yang cocok.</p>';
-    document.querySelectorAll('#ml [data-j]').forEach(r=>r.onclick=async()=>{try{showKode(await api('requestStamp',T,r.dataset.j))}catch(e){err(e)}})};
-  $('#mq').oninput=draw;draw();
+function pilihHafalan(g){
+  const b=$('#mb'),kg=g=='kaigo',L=H.filter(x=>isKg(x)==kg),dn=L.filter(x=>DN.has(x.judul));
+  const G={};L.forEach(x=>(G[x.kategori||'Lainnya']=G[x.kategori||'Lainnya']||[]).push(x));
+  b.innerHTML=banner(dn.reduce((a,x)=>a+(x.jumlah||0),0),dn.length)+'<h2 style="text-align:center;margin-bottom:6px">Hafalan mana yang sudah kamu kuasai?</h2>'+
+    (Object.keys(G).map(k=>`<h4>${esc(k)}<small>${G[k].filter(x=>DN.has(x.judul)).length}/${G[k].length} selesai</small></h4>`+G[k].map(x=>DN.has(x.judul)?`<div class="row done">${esc(x.judul)}<span>✓ Selesai · ${x.jumlah||0} kotoba</span></div>`:`<button class="row" data-j="${esc(x.judul)}">${esc(x.judul)}<span>Minta kode</span></button>`).join('')).join('')||'<p class="sum">Belum ada hafalan di daftar ini.</p>');
+  b.querySelectorAll('[data-j]').forEach(r=>r.onclick=async()=>{try{showKode(await api('requestStamp',T,r.dataset.j))}catch(e){err(e)}});
 }
 function showKode(r){
   clearInterval(PT);const dl=Date.now()+r.sisa*1000;let n=0,busy=false;
@@ -374,11 +378,11 @@ $('#cam').onclick=()=>$('#cam').dataset.on?stopScan():startScan();
 
 async function loadHafalan(){
   theme(now.getMonth()+1);const b=$('#hl');b.innerHTML='<p class="sum">Memuat…</p>';let L=[];
-  const draw=()=>{const q=$('#hs').value.toLowerCase(),G={};
-    L.filter(x=>x.judul.toLowerCase().includes(q)).forEach(x=>(G[x.kategori||'Lainnya']=G[x.kategori||'Lainnya']||[]).push(x));
-    b.innerHTML=Object.keys(G).map(k=>`<h4>${esc(k)}</h4>`+G[k].map(x=>`<button class="row" data-k="${esc(x.judul)}">${esc(x.judul)}<span>Buka kotoba</span></button>`).join('')).join('')||'<p class="sum">Tidak ada hafalan yang cocok.</p>';
+  const draw=()=>{const G={};
+    $('#hseg').innerHTML=segHtml('h',TG);$('#hseg').querySelectorAll('button').forEach(x=>x.onclick=()=>{TG=x.dataset.m;draw()});
+    L.filter(x=>isKg(x)==(TG=='kaigo')).forEach(x=>(G[x.kategori||'Lainnya']=G[x.kategori||'Lainnya']||[]).push(x));
+    b.innerHTML=Object.keys(G).map(k=>`<h4>${esc(k)}<small>${G[k].length} tema</small></h4>`+G[k].map(x=>`<button class="row" data-k="${esc(x.judul)}">${esc(x.judul)}<span>${x.jumlah||0} kotoba</span></button>`).join('')).join('')||'<p class="sum">Belum ada hafalan di daftar ini.</p>';
     b.querySelectorAll('[data-k]').forEach(r=>r.onclick=()=>bukaKotoba(r.dataset.k))};
-  $('#hs').oninput=draw;
   try{await apiS('hafalanList',[T],d=>{L=d;H=d;draw()})}catch(e){err(e)}
 }
 
@@ -393,7 +397,7 @@ async function loadSiswa(){
 
 async function openStudent(s){
   const ym=ymS(now.getFullYear(),now.getMonth()+1);
-  CUR=s;$('#sv').hidden=false;$('#svn').textContent=s.nama;$('#svc').innerHTML='';$('#hq').value='';
+  CUR=s;$('#sv').hidden=false;$('#svn').textContent=s.nama;$('#svc').innerHTML='';
   CD=cacheGet(ck('card',[T,s.username,ym]));H=cacheGet(ck('hafalanList',[T]))||H;
   if(CD&&H){theme(now.getMonth()+1);drawStudent()}else $('#svl').innerHTML='<p class="sum">Memuat…</p>';
   try{
@@ -405,12 +409,12 @@ async function openStudent(s){
 }
 function drawStudent(fresh){
   renderCard($('#svc'),CD,now.getFullYear(),now.getMonth()+1,fresh);
-  const q=$('#hq').value.toLowerCase(),done=new Set(CD.done),G={};
-  H.filter(h=>h.judul.toLowerCase().includes(q)).forEach(h=>(G[h.kategori||'Lainnya']=G[h.kategori||'Lainnya']||[]).push(h));
-  $('#svl').innerHTML=Object.keys(G).map(k=>`<h4>${esc(k)}</h4>`+G[k].map(h=>done.has(h.judul)?`<div class="row done">${esc(h.judul)}<span>✓ Selesai</span></div>`:`<button class="row" data-j="${esc(h.judul)}">${esc(h.judul)}<span>Beri stamp</span></button>`).join('')).join('')||'<p class="sum">Tidak ada hafalan yang cocok.</p>';
+  const done=new Set(CD.done),G={};
+  $('#sseg').innerHTML=segHtml('s',SG);$('#sseg').querySelectorAll('button').forEach(x=>x.onclick=()=>{SG=x.dataset.m;drawStudent()});
+  H.filter(h=>isKg(h)==(SG=='kaigo')).forEach(h=>(G[h.kategori||'Lainnya']=G[h.kategori||'Lainnya']||[]).push(h));
+  $('#svl').innerHTML=Object.keys(G).map(k=>`<h4>${esc(k)}<small>${G[k].filter(h=>done.has(h.judul)).length}/${G[k].length} selesai</small></h4>`+G[k].map(h=>done.has(h.judul)?`<div class="row done">${esc(h.judul)}<span>✓ Selesai</span></div>`:`<button class="row" data-j="${esc(h.judul)}">${esc(h.judul)}<span>Beri stamp</span></button>`).join('')).join('')||'<p class="sum">Belum ada hafalan di daftar ini.</p>';
   document.querySelectorAll('#svl [data-j]').forEach(b=>b.onclick=()=>confirmStamp(b.dataset.j));
 }
-$('#hq').oninput=()=>drawStudent();
 let KT='';
 function drawKotoba(tema,L){
   if(KT!==tema)return;
