@@ -131,6 +131,10 @@ h4.ds{margin:10px 0 0}
 .kf{display:grid;gap:12px;margin-top:8px}
 .kf label{display:grid;gap:4px;font:700 14px 'Zen Maru Gothic',sans-serif;color:var(--ink)}
 .kf .hint{margin:0;color:#a3281f}
+.kbi{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;background:var(--paper);border:1px solid color-mix(in srgb,var(--ink) 25%,transparent);border-radius:12px;padding:10px 12px;margin-top:8px}
+.kbi .kjp{font:800 20px 'Shippori Mincho',serif;color:var(--ink)}
+.kbi .kro{opacity:.75;font-size:14px}
+.kbi button{flex-shrink:0;width:32px;height:32px;border-radius:50%;border:1.5px solid var(--ink);background:transparent;color:var(--ink);font-size:14px;cursor:pointer}
 @keyframes rot{to{transform:rotate(360deg)}}
 nav button.spin b{animation:rot .8s linear infinite}
 @media(prefers-reduced-motion:reduce){#fx{display:none}*{animation:none!important}}
@@ -177,8 +181,23 @@ nav button.spin b{animation:rot .8s linear infinite}
     <div id="hl"></div>
   </section>
   <section class="pn" id="p-koleksi" hidden>
+    <div class="seg" id="kseg"><button data-v="stamp" class="on">Stamp</button><button data-v="kb">新言葉</button></div>
+    <div id="kstamp">
     <div class="mon"><button id="kpv" aria-label="Bulan sebelumnya">‹</button><div><span class="kj" id="kkj"></span><h2 id="kmt"></h2></div><button id="knx" aria-label="Bulan berikutnya">›</button></div>
     <div id="kbox"></div>
+    </div>
+    <div id="kbaru" hidden>
+      <div class="tot"><div>新言葉 · kotoba baru dari kaiwa<small id="kbs"></small></div><b id="kbn">0</b></div>
+      <form id="kbf" class="kf" style="width:100%">
+        <label>Tanggal kaiwa<input type="date" id="kbt" required></label>
+        <label>Bahasa Jepang<input id="kbj" maxlength="100" placeholder="Contoh: 引っ越し" autocomplete="off" required></label>
+        <label>Romaji (boleh kosong)<input id="kbr" maxlength="100" placeholder="Contoh: hikkoshi" autocomplete="off" autocapitalize="none"></label>
+        <label>Arti<input id="kba" maxlength="150" placeholder="Contoh: pindah rumah" autocomplete="off" required></label>
+        <button class="btn" id="kbb">Simpan kotoba</button>
+      </form>
+      <input id="kbq" placeholder="Cari kotoba" style="margin-top:16px">
+      <div id="kbl"></div>
+    </div>
   </section>
   <section class="pn" id="p-spinner" hidden style="max-width:900px;padding:0 10px 10px">
     <p class="hint" style="margin:0 0 8px;text-align:right"><a href="https://prasuteja-lang.github.io/sakura_spinner/" target="_blank" rel="noopener" style="color:var(--ink);font-weight:700">Buka di browser ↗</a></p>
@@ -460,6 +479,33 @@ function drawKoleksi(box,d){
 }
 $('#kpv').onclick=()=>{KM--;if(KM<1){KM=12;KY--}loadKoleksi()};
 $('#knx').onclick=()=>{KM++;if(KM>12){KM=1;KY++}loadKoleksi()};
+/* ===== 新言葉: kotoba baru dari kaiwa, dicatat siswa sendiri ===== */
+let KV='stamp',KB=[];
+function koleksiView(v){KV=v;document.querySelectorAll('#kseg button').forEach(b=>b.classList.toggle('on',b.dataset.v==v));$('#kstamp').hidden=v!='stamp';$('#kbaru').hidden=v!='kb';return v=='kb'?loadKB():loadKoleksi()}
+document.querySelectorAll('#kseg button').forEach(b=>b.onclick=()=>koleksiView(b.dataset.v));
+const tglID=d=>(+d.slice(8))+' '+MN[+d.slice(5,7)-1]+' '+d.slice(0,4);
+const kbSave=l=>{KB=l;cacheSet(ck('kotobaBaru',[T]),l);drawKB()};
+async function loadKB(){
+  theme(now.getMonth()+1);
+  const p=n=>String(n).padStart(2,'0'),tg=now.getFullYear()+'-'+p(now.getMonth()+1)+'-'+p(now.getDate());
+  $('#kbt').max=tg;if(!$('#kbt').value)$('#kbt').value=tg;
+  if(cacheGet(ck('kotobaBaru',[T]))===null)$('#kbl').innerHTML='<p class="sum">Memuat…</p>';
+  try{await apiS('kotobaBaru',[T],d=>{KB=d;drawKB()})}catch(e){err(e)}
+}
+function drawKB(){
+  const q=$('#kbq').value.toLowerCase(),G={};
+  KB.filter(x=>!q||(x.jp+' '+x.ro+' '+x.ar).toLowerCase().includes(q)).forEach(x=>(G[x.tgl]=G[x.tgl]||[]).push(x));
+  $('#kbn').textContent=KB.length;$('#kbs').textContent=new Set(KB.map(x=>x.tgl)).size+' hari kaiwa';
+  $('#kbl').innerHTML=Object.keys(G).sort().reverse().map(d=>`<h4>${tglID(d)}<small>${G[d].length} kotoba</small></h4>`+G[d].map(x=>`<div class="kbi"><div class="tt"><div class="kjp">${esc(x.jp)}</div>${x.ro?`<div class="kro">${esc(x.ro)}</div>`:''}<div>${esc(x.ar)}</div></div><button data-h="${esc(x.id)}" aria-label="Hapus">✕</button></div>`).join('')).join('')||'<p class="sum">Belum ada kotoba baru.</p>';
+  $('#kbl').querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{const it=KB.find(k=>k.id==b.dataset.h);if(!it)return;
+    modal(`<h3>Hapus kotoba?</h3><p><b>${esc(it.jp)}</b><br>${esc(it.ar)}</p><button class="btn" id="kbh">Hapus</button><button class="btn ghost" onclick="closeM()">Batal</button>`);
+    $('#kbh').onclick=async()=>{$('#kbh').disabled=true;try{kbSave(await api('hapusKotobaBaru',T,it.id));closeM()}catch(e){closeM();err(e)}}});
+}
+$('#kbq').oninput=drawKB;
+$('#kbf').onsubmit=async e=>{e.preventDefault();const bt=$('#kbb');bt.disabled=true;
+  try{kbSave(await api('addKotobaBaru',T,$('#kbt').value,$('#kbj').value.trim(),$('#kbr').value.trim(),$('#kba').value.trim()));
+    ['#kbj','#kbr','#kba'].forEach(s=>$(s).value='');$('#kbj').focus();toast('Tersimpan ✓')}
+  catch(x){err(x)}bt.disabled=false};
 let TAB='';
 async function muatUlang(){
   const b=$('#rf');if(!b||b.classList.contains('spin'))return;b.classList.add('spin');
@@ -471,7 +517,7 @@ async function muatUlang(){
 function go(t){
   clearInterval(PT);stopScan();document.querySelectorAll('.pn').forEach(p=>p.hidden=p.id!='p-'+t);
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));
-  TAB=t;return ({kartu:loadKartu,minta:loadMinta,kode:()=>theme(now.getMonth()+1),siswa:loadSiswa,hafalan:loadHafalan,koleksi:loadKoleksi,spinner:()=>{theme(now.getMonth()+1);const f=$('#spf');if(!f.dataset.l){f.dataset.l=1;f.src='https://prasuteja-lang.github.io/sakura_spinner/'}}})[t]();
+  TAB=t;return ({kartu:loadKartu,minta:loadMinta,kode:()=>theme(now.getMonth()+1),siswa:loadSiswa,hafalan:loadHafalan,koleksi:()=>koleksiView(KV),spinner:()=>{theme(now.getMonth()+1);const f=$('#spf');if(!f.dataset.l){f.dataset.l=1;f.src='https://prasuteja-lang.github.io/sakura_spinner/'}}})[t]();
 }
 function enter(){
   $('#login').hidden=true;$('#app').hidden=false;$('#who').textContent=ME.nama;$('#role').textContent=ME.role=='sensei'?'Sensei 先生':'Siswa 生徒';
