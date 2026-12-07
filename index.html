@@ -134,7 +134,10 @@ h4.ds{margin:10px 0 0}
 .kbi{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;background:var(--paper);border:1px solid color-mix(in srgb,var(--ink) 25%,transparent);border-radius:12px;padding:10px 12px;margin-top:8px}
 .kbi .kjp{font:800 20px 'Shippori Mincho',serif;color:var(--ink)}
 .kbi .kro{opacity:.75;font-size:14px}
-.kbi button{flex-shrink:0;width:32px;height:32px;border-radius:50%;border:1.5px solid var(--ink);background:transparent;color:var(--ink);font-size:14px;cursor:pointer}
+.kbb{display:flex;gap:6px;flex-shrink:0}
+#kw{position:fixed;inset:0;z-index:9;background:var(--bg);overflow:auto;padding:0 16px 40px}
+#kw .in{max-width:520px;margin:0 auto}
+.kbi button{width:32px;height:32px;border-radius:50%;border:1.5px solid var(--ink);background:transparent;color:var(--ink);font-size:14px;cursor:pointer}
 @keyframes rot{to{transform:rotate(360deg)}}
 nav button.spin b{animation:rot .8s linear infinite}
 @media(prefers-reduced-motion:reduce){#fx{display:none}*{animation:none!important}}
@@ -211,6 +214,7 @@ nav button.spin b{animation:rot .8s linear infinite}
   <div id="svc"></div>
   <button class="btn ghost" id="kwb" style="margin-top:18px">＋ Beri stamp Kaiwa Renshuu</button>
   <button class="btn ghost" id="bnb" style="margin-top:8px">✨ Beri stamp Langka (hak istimewa sensei)</button>
+  <button class="btn ghost" id="kwb2" style="margin-top:8px">新言葉 siswa (lihat &amp; koreksi)</button>
   <input id="hq" placeholder="Cari hafalan" style="margin-top:12px">
   <div id="svl"></div>
 </div></div>
@@ -219,6 +223,12 @@ nav button.spin b{animation:rot .8s linear infinite}
   <p class="hint" id="kinfo"></p>
   <div class="seg"><button id="khr">Sembunyikan romaji</button><button id="kha">Sembunyikan arti</button></div>
   <div id="klist"></div>
+</div></div>
+<div id="kw" hidden><div class="in">
+  <div class="top"><button id="kwback" aria-label="Kembali">‹</button><h2 id="kwn"></h2></div>
+  <p class="hint" id="kwi"></p>
+  <input id="kwq" placeholder="Cari kotoba">
+  <div id="kwl"></div>
 </div></div>
 <div id="modal" hidden></div>
 <div id="boom" hidden></div>
@@ -492,15 +502,45 @@ async function loadKB(){
   if(cacheGet(ck('kotobaBaru',[T]))===null)$('#kbl').innerHTML='<p class="sum">Memuat…</p>';
   try{await apiS('kotobaBaru',[T],d=>{KB=d;drawKB()})}catch(e){err(e)}
 }
-function drawKB(){
-  const q=$('#kbq').value.toLowerCase(),G={};
-  KB.filter(x=>!q||(x.jp+' '+x.ro+' '+x.ar).toLowerCase().includes(q)).forEach(x=>(G[x.tgl]=G[x.tgl]||[]).push(x));
-  $('#kbn').textContent=KB.length;$('#kbs').textContent=new Set(KB.map(x=>x.tgl)).size+' hari kaiwa';
-  $('#kbl').innerHTML=Object.keys(G).sort().reverse().map(d=>`<h4>${tglID(d)}<small>${G[d].length} kotoba</small></h4>`+G[d].map(x=>`<div class="kbi"><div class="tt"><div class="kjp">${esc(x.jp)}</div>${x.ro?`<div class="kro">${esc(x.ro)}</div>`:''}<div>${esc(x.ar)}</div></div><button data-h="${esc(x.id)}" aria-label="Hapus">✕</button></div>`).join('')).join('')||'<p class="sum">Belum ada kotoba baru.</p>';
-  $('#kbl').querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{const it=KB.find(k=>k.id==b.dataset.h);if(!it)return;
-    modal(`<h3>Hapus kotoba?</h3><p><b>${esc(it.jp)}</b><br>${esc(it.ar)}</p><button class="btn" id="kbh">Hapus</button><button class="btn ghost" onclick="closeM()">Batal</button>`);
-    $('#kbh').onclick=async()=>{$('#kbh').disabled=true;try{kbSave(await api('hapusKotobaBaru',T,it.id));closeM()}catch(e){closeM();err(e)}}});
+const tdy=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())};
+function kbHtml(L,q,del){
+  const G={};L.filter(x=>!q||(x.jp+' '+x.ro+' '+x.ar).toLowerCase().includes(q)).forEach(x=>(G[x.tgl]=G[x.tgl]||[]).push(x));
+  return Object.keys(G).sort().reverse().map(d=>`<h4>${tglID(d)}<small>${G[d].length} kotoba</small></h4>`+G[d].map(x=>`<div class="kbi"><div class="tt"><div class="kjp">${esc(x.jp)}</div>${x.ro?`<div class="kro">${esc(x.ro)}</div>`:''}<div>${esc(x.ar)}</div>${x.kr?'<div class="kro">✎ dikoreksi sensei</div>':''}</div><div class="kbb"><button data-e="${esc(x.id)}" aria-label="Koreksi">✎</button>${del?`<button data-h="${esc(x.id)}" aria-label="Hapus">✕</button>`:''}</div></div>`).join('')).join('')||'<p class="sum">Belum ada kotoba baru.</p>';
 }
+function kbEdit(it,owner,done){
+  modal(`<h3>Koreksi kotoba</h3>
+  <label class="fl">Tanggal kaiwa<input type="date" id="ket" value="${esc(it.tgl)}" max="${tdy()}"></label>
+  <label class="fl">Bahasa Jepang<input id="kej" maxlength="100" value="${esc(it.jp)}" autocomplete="off"></label>
+  <label class="fl">Romaji<input id="ker" maxlength="100" value="${esc(it.ro)}" autocomplete="off" autocapitalize="none"></label>
+  <label class="fl">Arti<input id="kea" maxlength="150" value="${esc(it.ar)}" autocomplete="off"></label>
+  <button class="btn" id="keo">Simpan</button><button class="btn ghost" onclick="closeM()">Batal</button>`);
+  $('#keo').onclick=async()=>{$('#keo').disabled=true;
+    try{done(await api('editKotobaBaru',T,it.id,$('#ket').value,$('#kej').value.trim(),$('#ker').value.trim(),$('#kea').value.trim(),owner||''));closeM();toast('Tersimpan ✓')}
+    catch(e){closeM();err(e)}};
+}
+function kbBind(box,L,done,owner,del){
+  box.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{const it=L.find(k=>k.id==b.dataset.e);if(it)kbEdit(it,owner,done)});
+  box.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{const it=L.find(k=>k.id==b.dataset.h);if(!it)return;
+    modal(`<h3>Hapus kotoba?</h3><p><b>${esc(it.jp)}</b><br>${esc(it.ar)}</p><button class="btn" id="kbh">Hapus</button><button class="btn ghost" onclick="closeM()">Batal</button>`);
+    $('#kbh').onclick=async()=>{$('#kbh').disabled=true;try{done(await api('hapusKotobaBaru',T,it.id));closeM()}catch(e){closeM();err(e)}}});
+}
+function drawKB(){
+  $('#kbn').textContent=KB.length;$('#kbs').textContent=new Set(KB.map(x=>x.tgl)).size+' hari kaiwa';
+  const box=$('#kbl');box.innerHTML=kbHtml(KB,$('#kbq').value.toLowerCase(),true);kbBind(box,KB,kbSave,'',true);
+}
+/* sensei: lihat & koreksi 新言葉 siswa */
+let KW=[],KWU=null;
+async function bukaKW(s){
+  KWU=s;$('#kw').hidden=false;$('#kw').scrollTop=0;$('#kwn').textContent='新言葉 · '+s.nama;$('#kwq').value='';$('#kwi').textContent='';
+  if(cacheGet(ck('kotobaBaru',[T,s.username]))===null)$('#kwl').innerHTML='<p class="sum">Memuat…</p>';
+  try{await apiS('kotobaBaru',[T,s.username],d=>{if(KWU===s){KW=d;drawKW()}})}catch(e){err(e);$('#kw').hidden=true}
+}
+function drawKW(){
+  $('#kwi').textContent=KW.length+' kotoba · '+new Set(KW.map(x=>x.tgl)).size+' hari kaiwa · ketuk ✎ untuk koreksi';
+  const box=$('#kwl'),u=KWU.username;box.innerHTML=kbHtml(KW,$('#kwq').value.toLowerCase(),false);
+  kbBind(box,KW,l=>{KW=l;cacheSet(ck('kotobaBaru',[T,u]),l);drawKW()},u,false);
+}
+$('#kwq').oninput=drawKW;$('#kwback').onclick=()=>{$('#kw').hidden=true};$('#kwb2').onclick=()=>bukaKW(CUR);
 $('#kbq').oninput=drawKB;
 $('#kbf').onsubmit=async e=>{e.preventDefault();const bt=$('#kbb');bt.disabled=true;
   try{kbSave(await api('addKotobaBaru',T,$('#kbt').value,$('#kbj').value.trim(),$('#kbr').value.trim(),$('#kba').value.trim()));
@@ -526,7 +566,7 @@ function enter(){
 }
 $('#lf').onsubmit=async e=>{e.preventDefault();const b=$('#lb');b.disabled=true;
   try{const r=await api('login',$('#u').value,$('#pn').value);T=r.token;ME=r.me;store.set(T);meStore.set(ME);enter()}catch(x){err(x)}b.disabled=false};
-function logout(){cacheClear();store.set(null);meStore.set(null);T=ME=H=CD=null;clearInterval(PT);stopScan();$('#sv').hidden=true;$('#kv').hidden=true;$('#app').hidden=true;$('#login').hidden=false;$('#pn').value=''}
+function logout(){cacheClear();store.set(null);meStore.set(null);T=ME=H=CD=null;clearInterval(PT);stopScan();$('#sv').hidden=true;$('#kv').hidden=true;$('#kw').hidden=true;$('#app').hidden=true;$('#login').hidden=false;$('#pn').value=''}
 $('#out').onclick=logout;
 
 (async()=>{theme(M);T=store.get();
