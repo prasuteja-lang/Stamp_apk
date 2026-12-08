@@ -149,6 +149,12 @@ body.fs #fsx{display:block}
 .wk{position:absolute;inset:0;display:grid;place-items:center;font:800 clamp(22px,8vw,34px) 'Shippori Mincho',serif;color:#c62828;opacity:.85;pointer-events:none}
 .acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0 14px}
 .acts .btn{margin:0;padding:11px 4px;font-size:14px}
+.rb{display:flex;gap:10px;align-items:center;margin-top:10px}
+.rb .btn{flex:1;margin:0;min-width:0}
+.nl{display:flex;gap:6px;flex-shrink:0}
+.nlb{width:42px;height:42px;border-radius:12px;border:2px solid var(--c);background:#fff;color:var(--c);font-size:20px;font-weight:800;line-height:1;cursor:pointer;padding:0}
+.nlb.on{background:var(--c);color:#fff}
+.nlt{margin:6px 0 0;font-size:14px;text-align:center;opacity:.85}
 @keyframes rot{to{transform:rotate(360deg)}}
 nav button.spin b{animation:rot .8s linear infinite}
 @media(prefers-reduced-motion:reduce){#fx{display:none}*{animation:none!important}}
@@ -287,7 +293,7 @@ function imgErr(el){const n=+el.dataset.n;
   const s=document.createElement('span');s.className='hk';s.textContent=el.dataset.g;s.style.cssText=el.style.cssText;el.replaceWith(s)}
 function daftarHari(L){
   const ok=s=>s.jenis!='kaiwa'&&s.jenis!='bonus',kg=L.filter(s=>ok(s)&&/^kaigo/i.test(String(s.kategori||'').trim())),hs=L.filter(s=>ok(s)&&!kg.includes(s)),kw=L.filter(s=>s.jenis=='kaiwa'),bn=L.filter(s=>s.jenis=='bonus');
-  const sec=(t,a,k)=>a.length?`<h4 class="ds">${t}<small>${a.length}</small></h4><ul class="ls">${a.map(s=>`<li>${s.rare?'✨ ':''}${k?'<b>'+esc(s.jam||'')+'</b> · ':''}${esc(s.judul)}</li>`).join('')}</ul>`:'';
+  const sec=(t,a,k)=>a.length?`<h4 class="ds">${t}<small>${a.length}</small></h4><ul class="ls">${a.map(s=>`<li>${s.rare?'✨ ':''}${k?'<b>'+esc(s.jam||'')+'</b> · ':''}${esc(s.judul)}${nlTag(s.nilai)}</li>`).join('')}</ul>`:'';
   return [sec('日常日本語',hs,false),sec('介護言葉',kg,false),sec('会話練習',kw,true),sec('✨ Hadiah sensei',bn,false)].filter(Boolean).join('<hr class="sk">');
 }
 function renderCard(box,d,y,m,fresh){
@@ -312,11 +318,17 @@ let PT=null,DN=new Set();
 async function loadMinta(){
   theme(now.getMonth()+1);const b=$('#mbox'),ym=ymS(now.getFullYear(),now.getMonth()+1);
   const cd=cacheGet(ck('card',[T,null,ym])),ch=cacheGet(ck('hafalanList',[T]));
-  if(cd&&ch){H=ch;DN=new Set(cd.done);pilihMinta()}else b.innerHTML='<p class="sum">Memuat…</p>';
+  if(cd&&ch){H=ch;DN=new Set(cd.done);NLM=cd.nl||{};pilihMinta()}else b.innerHTML='<p class="sum">Memuat…</p>';
   try{const [r,d,hl]=await Promise.all([api('myRequest',T),apiS('card',[T,null,ym]),apiS('hafalanList',[T])]);
-    H=hl;DN=new Set(d.done);
+    H=hl;DN=new Set(d.done);NLM=d.nl||{};
     if(r)showKode(r);else if(!cd||!ch||(MJ!='kaiwa'&&JSON.stringify([d.done,hl])!==JSON.stringify([cd.done,ch])))pilihMinta()}catch(e){err(e)}
 }
+const NL={bagus:{s:'▲',c:'#2e9e5b',t:'Bagus / memuaskan'},lumayan_bagus:{s:'■',c:'#e0629c',t:'Lumayan bagus'},lumayan:{s:'●',c:'#2f6fd0',t:'Lumayan'},kurang:{s:'✕',c:'#d33a3a',t:'Kurang bagus'}};
+const nlBadge=k=>NL[k]?`<b style="color:${NL[k].c}" title="${NL[k].t}">${NL[k].s}</b>`:'';
+const nlTag=k=>NL[k]?`<br><small style="color:${NL[k].c};font-weight:700">${NL[k].s} ${NL[k].t}</small>`:'';
+const nlRow=(label,id)=>`<div class="rb"><button class="btn" id="${id}" disabled>${label}</button><div class="nl">${Object.keys(NL).map(k=>`<button type="button" class="nlb" data-n="${k}" style="--c:${NL[k].c}" aria-label="${NL[k].t}">${NL[k].s}</button>`).join('')}</div></div><p class="nlt" id="nlt">Pilih penilaian dulu</p>`;
+function nlBind(cb){let v='';document.querySelectorAll('.nlb').forEach(b=>b.onclick=()=>{v=b.dataset.n;document.querySelectorAll('.nlb').forEach(x=>x.classList.toggle('on',x==b));$('#nlt').textContent=NL[v].s+' '+NL[v].t;cb&&cb(v)});return()=>v}
+let NLM={};
 const isKg=x=>x.grup?x.grup=='kaigo':/^kaigo/i.test(String(x.kategori||'').trim());
 const segHtml=(v,cur)=>`<div class="seg">${[['hafalan','日常日本語'],['kaigo','介護言葉'],...(v=='minta'?[['kaiwa','会話練習']]:[])].map(([k,t])=>`<button data-m="${k}" class="${cur==k?'on':''}">${t}</button>`).join('')}</div>`;
 let MJ='hafalan',SG='hafalan',TG='hafalan';
@@ -344,7 +356,7 @@ function pilihHafalan(g){
   const b=$('#mb'),kg=g=='kaigo',L=H.filter(x=>isKg(x)==kg),dn=L.filter(x=>DN.has(x.judul));
   const G={};L.forEach(x=>(G[x.kategori||'Lainnya']=G[x.kategori||'Lainnya']||[]).push(x));
   b.innerHTML=banner(dn.reduce((a,x)=>a+(x.jumlah||0),0),dn.length)+'<h2 style="text-align:center;margin-bottom:6px">Hafalan mana yang sudah kamu kuasai?</h2>'+
-    (Object.keys(G).map(k=>`<h4>${esc(k)}<small>${G[k].filter(x=>DN.has(x.judul)).length}/${G[k].length} selesai</small></h4>`+G[k].map(x=>DN.has(x.judul)?`<div class="row done">${esc(x.judul)}<span>✓ Selesai · ${x.jumlah||0} kotoba</span></div>`:`<button class="row" data-j="${esc(x.judul)}">${esc(x.judul)}<span>Minta kode</span></button>`).join('')).join('')||'<p class="sum">Belum ada hafalan di daftar ini.</p>');
+    (Object.keys(G).map(k=>`<h4>${esc(k)}<small>${G[k].filter(x=>DN.has(x.judul)).length}/${G[k].length} selesai</small></h4>`+G[k].map(x=>DN.has(x.judul)?`<div class="row done">${esc(x.judul)}<span>${nlBadge(NLM[x.judul])} ✓ Selesai · ${x.jumlah||0} kotoba</span></div>`:`<button class="row" data-j="${esc(x.judul)}">${esc(x.judul)}<span>Minta kode</span></button>`).join('')).join('')||'<p class="sum">Belum ada hafalan di daftar ini.</p>');
   b.querySelectorAll('[data-j]').forEach(r=>r.onclick=async()=>{try{showKode(await api('requestStamp',T,r.dataset.j))}catch(e){err(e)}});
 }
 function showKode(r){
@@ -363,8 +375,9 @@ function showKode(r){
 let QS=null,scanBusy=false;
 async function cekKode(c){
   try{const r=await api('lookupCode',T,c);
-    modal(`<h3>Kode ${esc(r.kode)}</h3><p>${esc(r.nama)}<br>${r.jenis=='kaiwa'?`<b>Kaiwa Renshuu</b><br>Tema: ${esc(r.judul)}<br>${esc(r.tgl)} · ${esc(r.jam)}`:`<b>${esc(r.judul)}</b>`}</p><button class="btn" id="ok">Beri stamp</button><button class="btn ghost" onclick="closeM()">Batal</button>`);
-    $('#ok').onclick=async()=>{$('#ok').disabled=true;try{const x=await api('confirmCode',T,r.kode);closeM();boom(x.img,x.rare,x.naik);toast('Stamp diberikan ke '+x.nama);$('#mc').value=''}catch(e2){closeM();err(e2)}};
+    modal(`<h3>Kode ${esc(r.kode)}</h3><p>${esc(r.nama)}<br>${r.jenis=='kaiwa'?`<b>Kaiwa Renshuu</b><br>Tema: ${esc(r.judul)}<br>${esc(r.tgl)} · ${esc(r.jam)}`:`<b>${esc(r.judul)}</b>`}</p>${nlRow('Beri stamp','ok')}<button class="btn ghost" onclick="closeM()" style="margin-top:10px">Batal</button>`);
+    const gv=nlBind(()=>{$('#ok').disabled=false});
+    $('#ok').onclick=async()=>{$('#ok').disabled=true;try{const x=await api('confirmCode',T,r.kode,gv());closeM();boom(x.img,x.rare,x.naik);toast('Stamp diberikan ke '+x.nama);$('#mc').value=''}catch(e2){closeM();err(e2)}};
   }catch(x){err(x)}
 }
 $('#mf').onsubmit=e=>{e.preventDefault();cekKode($('#mc').value)};
@@ -414,7 +427,7 @@ function drawStudent(fresh){
   const done=new Set(CD.done),G={};
   $('#sseg').innerHTML=segHtml('s',SG);$('#sseg').querySelectorAll('button').forEach(x=>x.onclick=()=>{SG=x.dataset.m;drawStudent()});
   H.filter(h=>isKg(h)==(SG=='kaigo')).forEach(h=>(G[h.kategori||'Lainnya']=G[h.kategori||'Lainnya']||[]).push(h));
-  $('#svl').innerHTML=Object.keys(G).map(k=>`<h4>${esc(k)}<small>${G[k].filter(h=>done.has(h.judul)).length}/${G[k].length} selesai</small></h4>`+G[k].map(h=>done.has(h.judul)?`<div class="row done">${esc(h.judul)}<span>✓ Selesai</span></div>`:`<button class="row" data-j="${esc(h.judul)}">${esc(h.judul)}<span>Beri stamp</span></button>`).join('')).join('')||'<p class="sum">Belum ada hafalan di daftar ini.</p>';
+  $('#svl').innerHTML=Object.keys(G).map(k=>`<h4>${esc(k)}<small>${G[k].filter(h=>done.has(h.judul)).length}/${G[k].length} selesai</small></h4>`+G[k].map(h=>done.has(h.judul)?`<div class="row done">${esc(h.judul)}<span>${nlBadge((CD.nl||{})[h.judul])} ✓ Selesai</span></div>`:`<button class="row" data-j="${esc(h.judul)}">${esc(h.judul)}<span>Beri stamp</span></button>`).join('')).join('')||'<p class="sum">Belum ada hafalan di daftar ini.</p>';
   document.querySelectorAll('#svl [data-j]').forEach(b=>b.onclick=()=>confirmStamp(b.dataset.j));
 }
 let KT='';
@@ -454,21 +467,22 @@ function kaiwaSensei(){
   <label class="fl">Jam<input type="time" id="skj" value="${jm}"></label>
   <label class="fl">Tema kaiwa<input id="skh" maxlength="100" placeholder="Contoh: Jikoshoukai, Kaimono" autocomplete="off"></label>
   <p class="hint" id="skm" style="margin:0;color:#a3281f"></p>
-  <button class="btn" id="sko" disabled>Beri stamp</button><button class="btn ghost" onclick="closeM()">Batal</button>`);
+  ${nlRow('Beri stamp','sko')}<button class="btn ghost" onclick="closeM()" style="margin-top:10px">Batal</button>`);
   const ins=['#skt','#skj','#skh'].map(s=>$(s)),bt=$('#sko'),st=CUR;
-  const chk=()=>{const ok=ins.every(i=>i.value.trim());bt.disabled=!ok;$('#skm').textContent=ok?'':'Semua kolom wajib diisi.'};
-  ins.forEach(i=>i.oninput=chk);chk();
+  let gv=()=>'';const chk=()=>{const ok=ins.every(i=>i.value.trim());bt.disabled=!(ok&&gv());$('#skm').textContent=ok?'':'Semua kolom wajib diisi.'};
+  gv=nlBind(chk);ins.forEach(i=>i.oninput=chk);chk();
   bt.onclick=async()=>{bt.disabled=true;const tgl=$('#skt').value,ym=ymS(now.getFullYear(),now.getMonth()+1);
-    try{const gx=await api('giveKaiwa',T,st.username,$('#skh').value.trim(),tgl,$('#skj').value);closeM();boom(gx&&gx.img,gx&&gx.rare,gx&&gx.naik);
+    try{const gx=await api('giveKaiwa',T,st.username,$('#skh').value.trim(),tgl,$('#skj').value,gv());closeM();boom(gx&&gx.img,gx&&gx.rare,gx&&gx.naik);
       CD=await apiF('card',[T,st.username,ym]);if(CUR===st)drawStudent(tgl.slice(0,7)==ym?+tgl.slice(8):0)}
     catch(e){closeM();err(e)}};
 }
 
 function confirmStamp(j){
-  modal(`<h3>Beri stamp?</h3><p>${esc(CUR.nama)}<br><b>${esc(j)}</b></p><button class="btn" id="ok">Beri stamp</button><button class="btn ghost" onclick="closeM()">Batal</button>`);
+  modal(`<h3>Beri stamp?</h3><p>${esc(CUR.nama)}<br><b>${esc(j)}</b></p>${nlRow('Beri stamp','ok')}<button class="btn ghost" onclick="closeM()" style="margin-top:10px">Batal</button>`);
+  const gv=nlBind(()=>{$('#ok').disabled=false});
   $('#ok').onclick=async()=>{
     $('#ok').disabled=true;
-    try{const gx=await api('giveStamp',T,CUR.username,j);closeM();boom(gx&&gx.img,gx&&gx.rare,gx&&gx.naik);
+    try{const gx=await api('giveStamp',T,CUR.username,j,gv());closeM();boom(gx&&gx.img,gx&&gx.rare,gx&&gx.naik);
       CD=await apiF('card',[T,CUR.username,ymS(now.getFullYear(),now.getMonth()+1)]);drawStudent(now.getDate())}
     catch(e){closeM();err(e)}
   };
