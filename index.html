@@ -152,8 +152,9 @@ body.fs #fsx{display:block}
 .rb{display:flex;gap:10px;align-items:center;margin-top:10px}
 .rb .btn{flex:1;margin:0;min-width:0}
 .nl{display:flex;gap:6px;flex-shrink:0}
-.nlb{width:42px;height:42px;border-radius:12px;border:2px solid var(--c);background:#fff;color:var(--c);font-size:20px;font-weight:800;line-height:1;cursor:pointer;padding:0}
-.nlb.on{background:var(--c);color:#fff}
+.nlb{width:44px;height:44px;border-radius:12px;border:2px solid var(--c);background:#fff;display:grid;place-items:center;cursor:pointer;padding:0;box-shadow:0 0 6px color-mix(in srgb,var(--c) 45%,transparent);transition:box-shadow .15s,background .15s}
+.nlb.on{background:color-mix(in srgb,var(--c) 16%,#fff);box-shadow:0 0 0 2px var(--c),0 0 16px 4px color-mix(in srgb,var(--c) 70%,transparent)}
+.nli{object-fit:contain;vertical-align:middle;filter:drop-shadow(0 0 3px var(--c)) drop-shadow(0 0 7px var(--c))}
 .nlt{margin:6px 0 0;font-size:14px;text-align:center;opacity:.85}
 @keyframes rot{to{transform:rotate(360deg)}}
 nav button.spin b{animation:rot .8s linear infinite}
@@ -323,11 +324,12 @@ async function loadMinta(){
     H=hl;DN=new Set(d.done);NLM=d.nl||{};
     if(r)showKode(r);else if(!cd||!ch||(MJ!='kaiwa'&&JSON.stringify([d.done,hl])!==JSON.stringify([cd.done,ch])))pilihMinta()}catch(e){err(e)}
 }
-const NL={bagus:{s:'▲',c:'#2e9e5b',t:'Bagus / memuaskan'},lumayan_bagus:{s:'■',c:'#e0629c',t:'Lumayan bagus'},lumayan:{s:'●',c:'#2f6fd0',t:'Lumayan'},kurang:{s:'✕',c:'#d33a3a',t:'Kurang bagus'}};
-const nlBadge=k=>NL[k]?`<b style="color:${NL[k].c}" title="${NL[k].t}">${NL[k].s}</b>`:'';
-const nlTag=k=>NL[k]?`<br><small style="color:${NL[k].c};font-weight:700">${NL[k].s} ${NL[k].t}</small>`:'';
-const nlRow=(label,id)=>`<div class="rb"><button class="btn" id="${id}" disabled>${label}</button><div class="nl">${Object.keys(NL).map(k=>`<button type="button" class="nlb" data-n="${k}" style="--c:${NL[k].c}" aria-label="${NL[k].t}">${NL[k].s}</button>`).join('')}</div></div><p class="nlt" id="nlt">Pilih penilaian dulu</p>`;
-function nlBind(cb){let v='';document.querySelectorAll('.nlb').forEach(b=>b.onclick=()=>{v=b.dataset.n;document.querySelectorAll('.nlb').forEach(x=>x.classList.toggle('on',x==b));$('#nlt').textContent=NL[v].s+' '+NL[v].t;cb&&cb(v)});return()=>v}
+const NL={bagus:{s:'▲',c:'#2e9e5b',t:'Bagus / memuaskan',i:'stamp/Segitiga.png'},lumayan_bagus:{s:'■',c:'#e0629c',t:'Lumayan bagus',i:'stamp/Kotak.png'},lumayan:{s:'●',c:'#2f6fd0',t:'Lumayan',i:'stamp/Lingkaran.png'},kurang:{s:'✕',c:'#d33a3a',t:'Kurang bagus',i:'stamp/Eks.png'}};
+const nlImg=(k,z)=>`<img class="nli" src="${NL[k].i}" alt="${NL[k].s}" style="--c:${NL[k].c};width:${z}px;height:${z}px">`;
+const nlBadge=k=>NL[k]?`<span title="${NL[k].t}">${nlImg(k,18)}</span>`:'';
+const nlTag=k=>NL[k]?`<br><small style="color:${NL[k].c};font-weight:700">${nlImg(k,16)} ${NL[k].t}</small>`:'';
+const nlRow=(label,id)=>`<div class="rb"><button class="btn" id="${id}" disabled>${label}</button><div class="nl">${Object.keys(NL).map(k=>`<button type="button" class="nlb" data-n="${k}" style="--c:${NL[k].c}" aria-label="${NL[k].t}">${nlImg(k,28)}</button>`).join('')}</div></div><p class="nlt" id="nlt">Pilih penilaian dulu</p>`;
+function nlBind(cb){let v='';document.querySelectorAll('.nlb').forEach(b=>b.onclick=()=>{v=b.dataset.n;document.querySelectorAll('.nlb').forEach(x=>x.classList.toggle('on',x==b));$('#nlt').innerHTML=nlImg(v,16)+' '+NL[v].t;cb&&cb(v)});return()=>v}
 let NLM={};
 const isKg=x=>x.grup?x.grup=='kaigo':/^kaigo/i.test(String(x.kategori||'').trim());
 const segHtml=(v,cur)=>`<div class="seg">${[['hafalan','日常日本語'],['kaigo','介護言葉'],...(v=='minta'?[['kaiwa','会話練習']]:[])].map(([k,t])=>`<button data-m="${k}" class="${cur==k?'on':''}">${t}</button>`).join('')}</div>`;
