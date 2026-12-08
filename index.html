@@ -324,7 +324,7 @@ async function loadMinta(){
     H=hl;DN=new Set(d.done);NLM=d.nl||{};
     if(r)showKode(r);else if(!cd||!ch||(MJ!='kaiwa'&&JSON.stringify([d.done,d.nl,hl])!==JSON.stringify([cd.done,cd.nl,ch])))pilihMinta()}catch(e){err(e)}
 }
-const NL={bagus:{s:'▲',c:'#2e9e5b',t:'',i:'stamp/Segitiga.png'},lumayan_bagus:{s:'■',c:'#e0629c',t:'',i:'stamp/Kotak.png'},lumayan:{s:'●',c:'#2f6fd0',t:'',i:'stamp/Lingkaran.png'},kurang:{s:'✕',c:'#d33a3a',t:'',i:'stamp/Eks.png'}};
+const NL={bagus:{s:'▲',c:'#2e9e5b',t:'Bagus / memuaskan',i:'stamp/Segitiga.png'},lumayan_bagus:{s:'■',c:'#e0629c',t:'Lumayan bagus',i:'stamp/Kotak.png'},lumayan:{s:'●',c:'#2f6fd0',t:'Lumayan',i:'stamp/Lingkaran.png'},kurang:{s:'✕',c:'#d33a3a',t:'Kurang bagus',i:'stamp/Eks.png'}};
 const nlImg=(k,z)=>`<img class="nli" src="${NL[k].i}" alt="${NL[k].s}" style="--c:${NL[k].c};width:${z}px;height:${z}px">`;
 const nlBadge=k=>NL[k]?`<span title="${NL[k].t}">${nlImg(k,18)}</span>`:'';
 const nlTag=k=>NL[k]?`<br><small style="color:${NL[k].c};font-weight:700">${nlImg(k,16)} ${NL[k].t}</small>`:'';
